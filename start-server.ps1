@@ -37,7 +37,7 @@ if (-not (Test-Path $node)) {
 if (-not (Test-Path (Join-Path $PSScriptRoot "node_modules"))) {
     Write-Host "Installing dependencies (mysql2, dotenv) ..." -ForegroundColor Yellow
     $pnpm = "C:\Users\Nuki\.cache\codex-runtimes\codex-primary-runtime\dependencies\bin\fallback\pnpm.cmd"
-    & $pnpm install
+    & $pnpm install --registry=https://registry.npmmirror.com
 }
 
 # 5) Start server

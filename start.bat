@@ -31,7 +31,7 @@ if not defined NODE (
 rem 4) Install dependencies if missing
 if not exist "node_modules" (
   echo Installing dependencies (mysql2, dotenv)...
-  call "C:\Users\Nuki\.cache\codex-runtimes\codex-primary-runtime\dependencies\bin\fallback\pnpm.cmd" install
+  call "C:\Users\Nuki\.cache\codex-runtimes\codex-primary-runtime\dependencies\bin\fallback\pnpm.cmd" install --registry=https://registry.npmmirror.com
 )
 
 rem 5) Start server

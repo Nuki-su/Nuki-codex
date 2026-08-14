@@ -11,7 +11,18 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const db = require("./db");
+
+// 先检查依赖是否安装，缺 mysql2 / dotenv 时给出明确提示而不是直接崩
+let db;
+try {
+  db = require("./db");
+} catch (e) {
+  console.error("[错误] 缺少依赖（mysql2 / dotenv），请先安装依赖：");
+  console.error("  方式一：运行 start-server.ps1 或 start.bat（会自动安装）");
+  console.error("  方式二：pnpm install --registry=https://registry.npmmirror.com");
+  console.error("         或 npm install");
+  process.exit(1);
+}
 
 const PROJECT_ROOT = path.join(__dirname, "..");
 const FRONTEND_DIR = path.join(PROJECT_ROOT, "frontend");
@@ -37,14 +48,24 @@ const MIME = {
 
 // ============ 初始化数据库 ============
 async function bootstrap() {
-  try {
-    await db.init();
-    await db.ensureAdmin(ADMIN_USERNAME, ADMIN_PASSWORD);
-  } catch (e) {
-    console.error("[数据库] 初始化失败：" + e.message);
-    console.error("[提示] 请检查数据库连接配置（DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_DATABASE）。");
-    process.exit(1);
+  let lastErr;
+  for (let i = 1; i <= 3; i++) {
+    try {
+      await db.init();
+      await db.ensureAdmin(ADMIN_USERNAME, ADMIN_PASSWORD);
+      return;
+    } catch (e) {
+      lastErr = e;
+      console.error(`[数据库] 第 ${i} 次连接失败：${e.message}`);
+      if (i < 3) await new Promise((r) => setTimeout(r, 2000));
+    }
   }
+  console.error("[数据库] 初始化失败，请检查：");
+  console.error("  1) MySQL 服务是否已启动（服务名 MySQL80）");
+  console.error("  2) 连接配置是否正确（DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_DATABASE）");
+  console.error("  3) 依赖是否已安装（缺少 mysql2 会报 Cannot find module）");
+  console.error("  4) 如果部署在 Railway，确认 MySQL 插件已关联到服务并注入 MYSQL* 变量");
+  process.exit(1);
 }
 
 // ============ 会话（内存存储，重启后需重新登录） ============
