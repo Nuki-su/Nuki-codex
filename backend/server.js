@@ -50,6 +50,10 @@ const MIME = {
 async function bootstrap() {
   let lastErr;
   const cfg = db.info();
+  if (!process.env.DB_HOST && !process.env.MYSQLHOST) {
+    console.warn("[数据库] 未检测到 DB_HOST 或 MYSQLHOST，正在使用默认 127.0.0.1。");
+    console.warn("[数据库] 如果部署在 Railway，请确认 MySQL 已创建并关联到本服务（Variables 里有 MYSQLHOST 等变量）。");
+  }
   console.log(`[数据库] 连接目标：${cfg.host}:${cfg.port}，用户 ${cfg.user}，库 ${cfg.database}`);
   for (let i = 1; i <= 10; i++) {
     try {
