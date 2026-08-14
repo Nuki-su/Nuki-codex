@@ -28,7 +28,13 @@ if not defined NODE (
   exit /b 1
 )
 
-rem 4) Start server
+rem 4) Install dependencies if missing
+if not exist "node_modules" (
+  echo Installing dependencies (mysql2, dotenv)...
+  call "C:\Users\Nuki\.cache\codex-runtimes\codex-primary-runtime\dependencies\bin\fallback\pnpm.cmd" install
+)
+
+rem 5) Start server
 echo.
 echo Starting local server: http://localhost:3000
 echo Admin account: admin    Password: 123456

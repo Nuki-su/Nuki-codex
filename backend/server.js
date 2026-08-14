@@ -1,9 +1,11 @@
 // ============================================
 // 本地服务器（后端）：登录页 + 用户主页 + 注册页 + 忘记密码 + 管理后台 + 账号 API
-// 数据存储：MySQL（见同目录 db.js）
+// 数据存储：MySQL（mysql2 连接库，见同目录 db.js）
 // 前端页面位于 ../frontend
-// 启动：node backend/server.js  →  http://localhost:3000
+// 启动：npm start  →  http://localhost:3000（或环境变量 PORT 指定的端口）
 // ============================================
+
+require("dotenv").config();
 
 const http = require("http");
 const fs = require("fs");
@@ -14,7 +16,13 @@ const db = require("./db");
 const PROJECT_ROOT = path.join(__dirname, "..");
 const FRONTEND_DIR = path.join(PROJECT_ROOT, "frontend");
 const LOGIN_PAGE = path.join(FRONTEND_DIR, "index.html");
-const PORT = 3000;
+
+const PORT = Number(process.env.PORT || 3000);
+// 忘记密码页的密钥（前后端共用同一份，部署时可用环境变量 KEY_SECRET 覆盖）
+const KEY_SECRET = process.env.KEY_SECRET || "swjhaoshuaiya";
+// 首次启动自动创建的管理员密码（部署时务必用环境变量 ADMIN_PASSWORD 修改）
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "123456";
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -28,13 +36,15 @@ const MIME = {
 };
 
 // ============ 初始化数据库 ============
-try {
-  db.init();
-  db.ensureAdmin("admin", "123456");
-} catch (e) {
-  console.error("[数据库] 初始化失败：" + e.message);
-  console.error("[提示] 请确认 MySQL 服务已启动，且 root 密码为 123456（可用环境变量 MYSQL_PASSWORD 修改）。");
-  process.exit(1);
+async function bootstrap() {
+  try {
+    await db.init();
+    await db.ensureAdmin(ADMIN_USERNAME, ADMIN_PASSWORD);
+  } catch (e) {
+    console.error("[数据库] 初始化失败：" + e.message);
+    console.error("[提示] 请检查数据库连接配置（DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_DATABASE）。");
+    process.exit(1);
+  }
 }
 
 // ============ 会话（内存存储，重启后需重新登录） ============
@@ -61,6 +71,12 @@ function getSession(req) {
     return null;
   }
   return s;
+}
+
+function invalidateUserSessions(username) {
+  for (const [token, s] of sessions) {
+    if (s.username === username) sessions.delete(token);
+  }
 }
 
 // ============ 工具 ============
@@ -106,14 +122,6 @@ function serveStatic(res, filePath) {
 }
 
 const USERNAME_RE = /^[\w\u4e00-\u9fa5-]{2,32}$/;
-// 忘记密码页的密钥（前后端共用同一份固定密钥，后端必须再次校验）
-const KEY_SECRET = "swjhaoshuaiya";
-
-function invalidateUserSessions(username) {
-  for (const [token, s] of sessions) {
-    if (s.username === username) sessions.delete(token);
-  }
-}
 
 // ============ 路由 ============
 const server = http.createServer(async (req, res) => {
@@ -127,7 +135,7 @@ const server = http.createServer(async (req, res) => {
       const account = String(body.account || "").trim();
       const password = String(body.password || "");
       if (!account || !password) return sendJSON(res, 400, { error: "请输入账号和密码" });
-      const user = db.findAccount(account);
+      const user = await db.findAccount(account);
       if (!user || user.passwordHash !== db.hashPassword(password, user.salt)) {
         return sendJSON(res, 401, { error: "账号或密码错误" });
       }
@@ -148,9 +156,9 @@ const server = http.createServer(async (req, res) => {
       if (username.toLowerCase() === "admin") {
         return sendJSON(res, 400, { error: "账号已存在" });
       }
-      if (db.findAccount(username)) return sendJSON(res, 400, { error: "账号已存在" });
+      if (await db.findAccount(username)) return sendJSON(res, 400, { error: "账号已存在" });
       const salt = crypto.randomBytes(8).toString("hex");
-      const account = db.createAccount({
+      const account = await db.createAccount({
         username,
         salt,
         passwordHash: db.hashPassword(password, salt),
@@ -166,7 +174,7 @@ const server = http.createServer(async (req, res) => {
       const account = String(body.account || "").trim();
       const key = String(body.key || "");
       if (!account) return sendJSON(res, 400, { error: "请输入账号" });
-      const user = db.findAccount(account);
+      const user = await db.findAccount(account);
       if (!user) return sendJSON(res, 404, { error: "账号不存在" });
       if (key !== KEY_SECRET) return sendJSON(res, 403, { error: "密钥错误" });
       return sendJSON(res, 200, { ok: true, username: user.username });
@@ -179,12 +187,12 @@ const server = http.createServer(async (req, res) => {
       const key = String(body.key || "");
       const newPassword = String(body.newPassword || "");
       if (!account) return sendJSON(res, 400, { error: "请输入账号" });
-      const user = db.findAccount(account);
+      const user = await db.findAccount(account);
       if (!user) return sendJSON(res, 404, { error: "账号不存在" });
       if (key !== KEY_SECRET) return sendJSON(res, 403, { error: "密钥错误" });
       if (newPassword.length < 6) return sendJSON(res, 400, { error: "新密码至少需要 6 位字符" });
       const salt = crypto.randomBytes(8).toString("hex");
-      db.updatePassword(user.id, salt, db.hashPassword(newPassword, salt));
+      await db.updatePassword(user.id, salt, db.hashPassword(newPassword, salt));
       invalidateUserSessions(user.username);
       return sendJSON(res, 200, { ok: true, username: user.username });
     }
@@ -200,10 +208,11 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/accounts" && req.method === "GET") {
       const s = getSession(req);
       if (!s) return sendJSON(res, 401, { error: "未登录" });
+      const accounts = await db.listAccounts();
       return sendJSON(res, 200, {
         username: s.username,
         role: s.role,
-        accounts: db.listAccounts().map(publicAccount),
+        accounts: accounts.map(publicAccount),
       });
     }
 
@@ -219,9 +228,9 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 400, { error: "账号需为 2-32 位字母、数字、中文、下划线或短横线" });
       }
       if (password.length < 6) return sendJSON(res, 400, { error: "密码至少需要 6 位字符" });
-      if (db.findAccount(username)) return sendJSON(res, 400, { error: "账号已存在" });
+      if (await db.findAccount(username)) return sendJSON(res, 400, { error: "账号已存在" });
       const salt = crypto.randomBytes(8).toString("hex");
-      const account = db.createAccount({
+      const account = await db.createAccount({
         username,
         salt,
         passwordHash: db.hashPassword(password, salt),
@@ -237,7 +246,7 @@ const server = http.createServer(async (req, res) => {
       if (!s) return sendJSON(res, 401, { error: "未登录" });
       if (s.role !== "admin") return sendJSON(res, 403, { error: "需要管理员权限" });
       const id = p.slice("/api/accounts/".length);
-      const target = db.findAccountById(id);
+      const target = await db.findAccountById(id);
       if (!target) return sendJSON(res, 404, { error: "账号不存在" });
       const body = await readBody(req);
       if (body.status !== "active" && body.status !== "disabled") {
@@ -246,7 +255,7 @@ const server = http.createServer(async (req, res) => {
       if (target.role === "admin" && body.status === "disabled") {
         return sendJSON(res, 400, { error: "不能禁用管理员账号" });
       }
-      const updated = db.updateStatus(id, body.status);
+      const updated = await db.updateStatus(id, body.status);
       return sendJSON(res, 200, publicAccount(updated));
     }
 
@@ -256,10 +265,10 @@ const server = http.createServer(async (req, res) => {
       if (!s) return sendJSON(res, 401, { error: "未登录" });
       if (s.role !== "admin") return sendJSON(res, 403, { error: "需要管理员权限" });
       const id = p.slice("/api/accounts/".length);
-      const target = db.findAccountById(id);
+      const target = await db.findAccountById(id);
       if (!target) return sendJSON(res, 404, { error: "账号不存在" });
       if (target.role === "admin") return sendJSON(res, 400, { error: "不能删除管理员账号" });
-      db.deleteAccount(id);
+      await db.deleteAccount(id);
       return sendJSON(res, 200, { ok: true });
     }
 
@@ -277,7 +286,8 @@ const server = http.createServer(async (req, res) => {
 
     sendJSON(res, 404, { error: "Not Found" });
   } catch (e) {
-    sendJSON(res, 400, { error: "请求格式错误" });
+    console.error("[路由错误]", e);
+    sendJSON(res, 500, { error: "服务器内部错误" });
   }
 });
 
@@ -290,10 +300,12 @@ server.on("error", (e) => {
   process.exit(1);
 });
 
-server.listen(PORT, () => {
-  console.log("========================================");
-  console.log("  动画角色登录系统已启动（MySQL）");
-  console.log(`  访问地址：http://localhost:${PORT}`);
-  console.log("  管理员：admin / 123456");
-  console.log("========================================");
+bootstrap().then(() => {
+  server.listen(PORT, () => {
+    console.log("========================================");
+    console.log("  动画角色登录系统已启动（MySQL）");
+    console.log(`  访问地址：http://localhost:${PORT}`);
+    console.log(`  管理员：${ADMIN_USERNAME} / ${ADMIN_PASSWORD}`);
+    console.log("========================================");
+  });
 });

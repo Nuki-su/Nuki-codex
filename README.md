@@ -55,6 +55,27 @@ demo/
 - 如果本机 MySQL root 密码不是 `123456`：启动前先设置 `MYSQL_PASSWORD=你的密码`，
   或在 `backend\db.js` 顶部把 `MYSQL_PASSWORD` 改成你的密码（这属于本机个性化配置，不算改远端）
 
+## 部署到 Railway（上线公网）
+
+项目已经改造成"部署就绪"版本：数据库改用跨平台的 `mysql2` 连接库，所有配置走环境变量，
+Railway 可以直接跑。
+
+1. 前置：确认代码已推送到 GitHub（`Nuki-su/Nuki-codex`）
+2. 打开 https://railway.app ，用 GitHub 账号登录
+3. New Project → Deploy from GitHub repo → 选择 `Nuki-codex` → Deploy
+4. 添加 MySQL：New → Database → Add MySQL
+   （Railway 会自动注入 `MYSQLHOST` / `MYSQLPORT` / `MYSQLUSER` / `MYSQLPASSWORD` /
+   `MYSQLDATABASE` 变量，代码已兼容，不需要手动填写）
+5. 可选：在 Variables 里设置 `ADMIN_PASSWORD`（管理员密码）和 `KEY_SECRET`
+   （密钥需与 `frontend/forgot.html` 里显示的值一致）
+6. 部署完成后，打开 Railway 生成的域名（形如 `https://xxx.up.railway.app`）
+7. 以后更新代码：本地 `git commit` 并推送，Railway 会自动重新部署
+
+说明：
+- Railway 有免费额度（每月约 $5），这个小项目基本够用；MySQL 插件按用量计费
+- 登录会话保存在内存中，Railway 重启后需要重新登录（演示场景可接受）
+- 部署后请务必通过 `ADMIN_PASSWORD` 修改管理员默认密码
+
 ## 页面流程
 
 ```text
@@ -80,7 +101,8 @@ demo/
 - 数据库：`login_system`，表：`accounts`（id、username、salt、password_hash、role、status、created_at）
 - 密码使用 SHA-256 加盐哈希保存，不存明文
 - 默认管理员：`admin / 123456`（首次启动自动创建，不能被禁用或删除）
-- 连接方式：`backend\db.js` 调用本机 `mysql.exe` 执行 SQL（零依赖，无需 npm install）
+- 连接方式：`backend\db.js` 使用 `mysql2` 连接库（跨平台，本地与云端通用），
+  首次运行前需要安装依赖：`pnpm install` 或 `npm install`（start.bat / start-server.ps1 会自动执行）
 
 ## 页面与接口
 

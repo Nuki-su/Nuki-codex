@@ -33,7 +33,14 @@ if (-not (Test-Path $node)) {
     exit 1
 }
 
-# 4) Start server
+# 4) Install dependencies if missing
+if (-not (Test-Path (Join-Path $PSScriptRoot "node_modules"))) {
+    Write-Host "Installing dependencies (mysql2, dotenv) ..." -ForegroundColor Yellow
+    $pnpm = "C:\Users\Nuki\.cache\codex-runtimes\codex-primary-runtime\dependencies\bin\fallback\pnpm.cmd"
+    & $pnpm install
+}
+
+# 5) Start server
 Write-Host ""
 Write-Host "Starting local server: http://localhost:3000" -ForegroundColor Green
 Write-Host "Admin account: admin    Password: 123456"

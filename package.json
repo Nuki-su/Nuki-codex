@@ -1,0 +1,16 @@
+{
+  "name": "animated-login-system",
+  "version": "1.0.0",
+  "description": "动画角色登录系统：登录页 + 注册 + 忘记密码 + 管理后台 + 用户主页（Node.js + MySQL）",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "mysql2": "^3.11.0"
+  }
+}
