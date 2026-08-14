@@ -49,7 +49,9 @@ const MIME = {
 // ============ 初始化数据库 ============
 async function bootstrap() {
   let lastErr;
-  for (let i = 1; i <= 3; i++) {
+  const cfg = db.info();
+  console.log(`[数据库] 连接目标：${cfg.host}:${cfg.port}，用户 ${cfg.user}，库 ${cfg.database}`);
+  for (let i = 1; i <= 10; i++) {
     try {
       await db.init();
       await db.ensureAdmin(ADMIN_USERNAME, ADMIN_PASSWORD);
@@ -57,7 +59,7 @@ async function bootstrap() {
     } catch (e) {
       lastErr = e;
       console.error(`[数据库] 第 ${i} 次连接失败：${e.message}`);
-      if (i < 3) await new Promise((r) => setTimeout(r, 2000));
+      if (i < 10) await new Promise((r) => setTimeout(r, 5000));
     }
   }
   console.error("[数据库] 初始化失败，请检查：");

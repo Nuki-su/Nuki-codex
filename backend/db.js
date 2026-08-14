@@ -36,6 +36,16 @@ function hashPassword(password, salt) {
   return crypto.createHash("sha256").update(salt + password).digest("hex");
 }
 
+// 返回连接目标（不含密码），用于启动时打印排查
+function info() {
+  return {
+    host: DB_CONFIG.host,
+    port: DB_CONFIG.port,
+    user: DB_CONFIG.user,
+    database: DB_CONFIG.database,
+  };
+}
+
 // 建库 + 建表（幂等，可重复执行）
 async function init() {
   const conn = await mysql.createConnection({
@@ -139,6 +149,7 @@ async function deleteAccount(id) {
 module.exports = {
   init,
   ensureAdmin,
+  info,
   findAccount,
   findAccountById,
   listAccounts,
