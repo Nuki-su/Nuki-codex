@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>忘记密码</title>
+  <link rel="icon" href="data:," />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(150deg, #f0ebf6 0%, #e3dbec 46%, #cfc4de 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border-radius: 18px;
+      box-shadow: 0 18px 50px rgba(26, 26, 46, 0.14);
+      padding: 40px 36px 32px;
+    }
+
+    .sparkle {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+
+    .sparkle svg {
+      width: 30px;
+      height: 30px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .header h1 {
+      font-size: 26px;
+      font-weight: 700;
+      color: #1a1a2e;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+
+    .header p {
+      font-size: 14px;
+      color: #999;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: #444;
+      margin-bottom: 7px;
+    }
+
+    .form-group input {
+      width: 100%;
+      height: 48px;
+      border: 1.5px solid #e6e6e6;
+      border-radius: 12px;
+      padding: 0 14px;
+      font-size: 15px;
+      font-family: inherit;
+      color: #1a1a2e;
+      background: #fafafa;
+      outline: none;
+      transition: border-color 0.25s, background 0.25s;
+    }
+
+    .form-group input:focus {
+      border-color: #6d28d9;
+      background: #fff;
+    }
+
+    .form-group input:disabled {
+      background: #f2f2f4;
+      color: #aaa;
+      cursor: not-allowed;
+    }
+
+    .form-group input.error {
+      border-color: #dc2626;
+    }
+
+    .field-error {
+      display: none;
+      font-size: 12px;
+      color: #dc2626;
+      margin-top: 6px;
+    }
+
+    .field-error.visible {
+      display: block;
+    }
+
+    /* ============ 密钥动画元素 ============ */
+    .key-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .key-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* 密钥活动区域：固定宽度 + 溢出隐藏，钥匙只能在区域内移动 */
+    .key-area {
+      position: relative;
+      width: 180px;
+      height: 48px;
+      border: 1.5px dashed #c4b5fd;
+      border-radius: 12px;
+      background: #f5f3ff;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .key-area:hover {
+      border-color: #8b5cf6;
+      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+    }
+
+    .key-icon {
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      font-size: 26px;
+      line-height: 1;
+      animation: keySlide 3s ease-in-out infinite alternate;
+      transition: opacity 0.2s;
+    }
+
+    @keyframes keySlide {
+      from { transform: translate(0, -50%); }
+      to { transform: translate(122px, -50%); }
+    }
+
+    .key-label {
+      position: absolute;
+      bottom: 3px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 10px;
+      color: #7c6bb8;
+      white-space: nowrap;
+      transition: opacity 0.2s;
+    }
+
+    .key-secret {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #6d28d9;
+      background: #f5f3ff;
+      padding: 0 6px;
+    }
+
+    .key-area.revealed .key-icon,
+    .key-area.revealed .key-label {
+      opacity: 0;
+    }
+
+    .key-area.revealed .key-secret {
+      display: flex;
+    }
+
+    /* 复制按钮：点击钥匙显示密钥后出现 */
+    .copy-row {
+      display: none;
+      justify-content: flex-end;
+      margin-top: 8px;
+    }
+
+    .copy-row.visible {
+      display: flex;
+    }
+
+    .copy-btn {
+      height: 30px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 8px;
+      background: #6d28d9;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .copy-btn:hover {
+      background: #5b21b6;
+    }
+
+    .copy-btn.copied {
+      background: #16a34a;
+    }
+
+    .key-hint {
+      font-size: 11px;
+      color: #999;
+      margin-top: 6px;
+    }
+
+    /* ============ 按钮 ============ */
+    .btn-verify {
+      width: 100%;
+      height: 44px;
+      border: 1.5px solid #6d28d9;
+      border-radius: 22px;
+      background: #fff;
+      color: #6d28d9;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    .btn-verify:hover {
+      background: #6d28d9;
+      color: #fff;
+    }
+
+    .btn-submit {
+      width: 100%;
+      height: 50px;
+      border: none;
+      border-radius: 25px;
+      background: #1a1a2e;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.25s, opacity 0.25s;
+    }
+
+    .btn-submit:hover:not(:disabled) {
+      background: #6d28d9;
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .status-msg {
+      display: none;
+      padding: 10px 14px;
+      font-size: 13px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .status-msg.visible {
+      display: block;
+    }
+
+    .status-msg.success {
+      color: #16a34a;
+      background: rgba(22, 163, 74, 0.08);
+      border: 1px solid rgba(22, 163, 74, 0.2);
+    }
+
+    .status-msg.error {
+      color: #dc2626;
+      background: rgba(220, 38, 38, 0.08);
+      border: 1px solid rgba(220, 38, 38, 0.2);
+    }
+
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 20px;
+      font-size: 13px;
+      color: #6d28d9;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .back-link:hover {
+      opacity: 0.8;
+    }
+
+    /* 成功弹窗 */
+    .modal-mask {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(26, 26, 46, 0.45);
+      align-items: center;
+      justify-content: center;
+      z-index: 99;
+    }
+
+    .modal-mask.visible {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      padding: 34px 40px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(26, 26, 46, 0.25);
+    }
+
+    .modal .emoji {
+      font-size: 38px;
+      margin-bottom: 10px;
+    }
+
+    .modal h2 {
+      font-size: 20px;
+      color: #1a1a2e;
+      margin-bottom: 18px;
+    }
+
+    .modal button {
+      height: 40px;
+      padding: 0 26px;
+      border: none;
+      border-radius: 20px;
+      background: #6d28d9;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal button:hover {
+      background: #5b21b6;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="sparkle">
+      <svg viewBox="0 0 24 24" fill="#6d28d9">
+        <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
+      </svg>
+    </div>
+
+    <div class="header">
+      <h1>忘记密码</h1>
+      <p>验证密钥后即可重置密码</p>
+    </div>
+
+    <div class="status-msg" id="status-msg"></div>
+
+    <form id="forgot-form" novalidate>
+      <div class="form-group">
+        <label for="account">账号</label>
+        <input id="account" type="text" placeholder="请输入账号" autocomplete="username" />
+        <p class="field-error" id="err-account"></p>
+      </div>
+
+      <div class="form-group">
+        <label for="key">密钥</label>
+        <div class="key-row">
+          <input id="key" type="text" placeholder="请输入密钥" autocomplete="off" />
+          <div class="key-area" id="key-area" title="点击钥匙显示密钥内容" role="button" tabindex="0">
+            <span class="key-icon">🔑</span>
+            <span class="key-label">我是个钥匙hello我在这</span>
+            <span class="key-secret" id="key-secret">swjhaoshuaiya</span>
+          </div>
+        </div>
+        <div class="copy-row" id="copy-row">
+          <button type="button" class="copy-btn" id="copy-btn">复制</button>
+        </div>
+        <p class="key-hint">点击右侧钥匙显示密钥内容</p>
+        <p class="field-error" id="err-key"></p>
+      </div>
+
+      <button type="button" class="btn-verify" id="verify-btn">验证密钥</button>
+
+      <div class="form-group" style="margin-top: 18px">
+        <label for="new-password">新密码</label>
+        <input id="new-password" type="password" placeholder="至少 6 位" autocomplete="new-password" disabled />
+        <p class="field-error" id="err-new-password"></p>
+      </div>
+
+      <button type="submit" class="btn-submit" id="btn-submit" disabled>修改密码</button>
+    </form>
+
+    <a class="back-link" href="/">返回登录</a>
+  </div>
+
+  <!-- 修改成功弹窗 -->
+  <div class="modal-mask" id="success-modal">
+    <div class="modal">
+      <div class="emoji">🔓</div>
+      <h2>密码修改成功</h2>
+      <button id="modal-close">返回登录</button>
+    </div>
+  </div>
+
+  <script>
+    const KEY_SECRET = "swjhaoshuaiya";
+
+    const form = document.getElementById("forgot-form");
+    const accountInput = document.getElementById("account");
+    const keyInput = document.getElementById("key");
+    const newPasswordInput = document.getElementById("new-password");
+    const keyArea = document.getElementById("key-area");
+    const copyRow = document.getElementById("copy-row");
+    const copyBtn = document.getElementById("copy-btn");
+    const verifyBtn = document.getElementById("verify-btn");
+    const submitBtn = document.getElementById("btn-submit");
+    const statusMsg = document.getElementById("status-msg");
+    const modal = document.getElementById("success-modal");
+
+    let keyVerified = false;
+    let verifiedAccount = "";
+
+    // ============ 密钥动画：点击后显示密钥内容 + 复制按钮 ============
+    function revealKey() {
+      if (!keyArea.classList.contains("revealed")) {
+        keyArea.classList.add("revealed");
+        copyRow.classList.add("visible");
+        setStatus("密钥内容已显示，请输入密钥后点击「验证密钥」", "success");
+      }
+    }
+    keyArea.addEventListener("click", revealKey);
+    keyArea.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        revealKey();
+      }
+    });
+
+    // ============ 复制密钥 ============
+    copyBtn.addEventListener("click", async () => {
+      const text = "swjhaoshuaiya";
+      let ok = false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        }
+      } catch (e) {}
+      if (!ok) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          ok = document.execCommand("copy");
+        } catch (e) {}
+        ta.remove();
+      }
+      if (ok) {
+        copyBtn.textContent = "已复制";
+        copyBtn.classList.add("copied");
+        setTimeout(() => {
+          copyBtn.textContent = "复制";
+          copyBtn.classList.remove("copied");
+        }, 1500);
+      } else {
+        setStatus("复制失败，请手动复制", "error");
+      }
+    });
+
+    // ============ 状态与错误提示 ============
+    function setStatus(text, type) {
+      statusMsg.textContent = text || "";
+      statusMsg.className = "status-msg " + (type || "") + " visible";
+      if (!text) statusMsg.className = "status-msg";
+    }
+
+    function setError(name, message) {
+      const input = document.getElementById(name);
+      const errEl = document.getElementById("err-" + name);
+      if (message) {
+        input.classList.add("error");
+        errEl.textContent = message;
+        errEl.classList.add("visible");
+      } else {
+        input.classList.remove("error");
+        errEl.textContent = "";
+        errEl.classList.remove("visible");
+      }
+    }
+
+    function resetVerified() {
+      keyVerified = false;
+      verifiedAccount = "";
+      newPasswordInput.disabled = true;
+      newPasswordInput.value = "";
+      submitBtn.disabled = true;
+      setError("new-password", "");
+    }
+
+    [accountInput, keyInput].forEach((input) => {
+      input.addEventListener("input", () => {
+        setError(input.id, "");
+        if (accountInput.value.trim() !== verifiedAccount) resetVerified();
+      });
+    });
+    newPasswordInput.addEventListener("input", () => setError("new-password", ""));
+
+    // ============ 验证密钥（后端校验） ============
+    verifyBtn.addEventListener("click", async () => {
+      const account = accountInput.value.trim();
+      const key = keyInput.value.trim();
+      setStatus("", "");
+
+      let valid = true;
+      if (!account) { setError("account", "请输入账号"); valid = false; }
+      if (!key) { setError("key", "请输入密钥"); valid = false; }
+      if (!valid) return;
+
+      verifyBtn.disabled = true;
+      try {
+        const res = await fetch("/api/verify-key", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account, key }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          keyVerified = true;
+          verifiedAccount = account;
+          newPasswordInput.disabled = false;
+          submitBtn.disabled = false;
+          setStatus("密钥正确，可以设置新密码", "success");
+        } else {
+          setStatus(data.error || "密钥错误", "error");
+          if (data.error === "账号不存在") setError("account", data.error);
+          else setError("key", data.error === "密钥错误" ? "密钥错误" : "");
+          resetVerified();
+        }
+      } catch (e) {
+        setStatus("无法连接本地服务器，请先运行 start.bat", "error");
+      } finally {
+        verifyBtn.disabled = false;
+      }
+    });
+
+    // ============ 修改密码（后端再次校验密钥） ============
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!keyVerified || submitBtn.disabled) return;
+
+      const newPassword = newPasswordInput.value;
+      setStatus("", "");
+      if (!newPassword) {
+        setError("new-password", "请输入新密码");
+        return;
+      }
+      if (newPassword.length < 6) {
+        setError("new-password", "新密码至少需要 6 位字符");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      try {
+        const res = await fetch("/api/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            account: accountInput.value.trim(),
+            key: keyInput.value.trim(),
+            newPassword,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          modal.classList.add("visible");
+        } else {
+          setStatus(data.error || "修改失败", "error");
+          if (data.error === "密钥错误") {
+            setError("key", "密钥错误");
+            resetVerified();
+          }
+          submitBtn.disabled = false;
+        }
+      } catch (e) {
+        setStatus("无法连接本地服务器，请先运行 start.bat", "error");
+        submitBtn.disabled = false;
+      }
+    });
+
+    // 弹窗关闭后返回登录页
+    document.getElementById("modal-close").addEventListener("click", () => {
+      location.href = "/";
+    });
+  </script>
+</body>
+</html>

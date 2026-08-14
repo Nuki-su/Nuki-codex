@@ -1,0 +1,299 @@
+// ============================================
+// 本地服务器（后端）：登录页 + 用户主页 + 注册页 + 忘记密码 + 管理后台 + 账号 API
+// 数据存储：MySQL（见同目录 db.js）
+// 前端页面位于 ../frontend
+// 启动：node backend/server.js  →  http://localhost:3000
+// ============================================
+
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const db = require("./db");
+
+const PROJECT_ROOT = path.join(__dirname, "..");
+const FRONTEND_DIR = path.join(PROJECT_ROOT, "frontend");
+const LOGIN_PAGE = path.join(FRONTEND_DIR, "index.html");
+const PORT = 3000;
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".md": "text/markdown; charset=utf-8",
+  ".ico": "image/x-icon",
+};
+
+// ============ 初始化数据库 ============
+try {
+  db.init();
+  db.ensureAdmin("admin", "123456");
+} catch (e) {
+  console.error("[数据库] 初始化失败：" + e.message);
+  console.error("[提示] 请确认 MySQL 服务已启动，且 root 密码为 123456（可用环境变量 MYSQL_PASSWORD 修改）。");
+  process.exit(1);
+}
+
+// ============ 会话（内存存储，重启后需重新登录） ============
+const sessions = new Map();
+
+function issueSession(username, role) {
+  const token = crypto.randomBytes(24).toString("hex");
+  sessions.set(token, { username, role, exp: Date.now() + 8 * 3600 * 1000 });
+  return token;
+}
+
+function getToken(req) {
+  const h = req.headers["authorization"] || "";
+  return h.startsWith("Bearer ") ? h.slice(7) : null;
+}
+
+function getSession(req) {
+  const token = getToken(req);
+  if (!token) return null;
+  const s = sessions.get(token);
+  if (!s) return null;
+  if (s.exp < Date.now()) {
+    sessions.delete(token);
+    return null;
+  }
+  return s;
+}
+
+// ============ 工具 ============
+function publicAccount(a) {
+  return { id: a.id, username: a.username, role: a.role, status: a.status, createdAt: a.createdAt };
+}
+
+function sendJSON(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (c) => {
+      data += c;
+      if (data.length > 1e6) req.destroy();
+    });
+    req.on("end", () => {
+      if (!data) return resolve({});
+      try {
+        resolve(JSON.parse(data));
+      } catch (e) {
+        reject(new Error("bad json"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function serveStatic(res, filePath) {
+  fs.readFile(filePath, (err, buf) => {
+    if (err) return sendJSON(res, 404, { error: "Not Found" });
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+    res.end(buf);
+  });
+}
+
+const USERNAME_RE = /^[\w\u4e00-\u9fa5-]{2,32}$/;
+// 忘记密码页的密钥（前后端共用同一份固定密钥，后端必须再次校验）
+const KEY_SECRET = "swjhaoshuaiya";
+
+function invalidateUserSessions(username) {
+  for (const [token, s] of sessions) {
+    if (s.username === username) sessions.delete(token);
+  }
+}
+
+// ============ 路由 ============
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  const p = url.pathname;
+
+  try {
+    // 登录
+    if (p === "/api/login" && req.method === "POST") {
+      const body = await readBody(req);
+      const account = String(body.account || "").trim();
+      const password = String(body.password || "");
+      if (!account || !password) return sendJSON(res, 400, { error: "请输入账号和密码" });
+      const user = db.findAccount(account);
+      if (!user || user.passwordHash !== db.hashPassword(password, user.salt)) {
+        return sendJSON(res, 401, { error: "账号或密码错误" });
+      }
+      if (user.status === "disabled") return sendJSON(res, 403, { error: "账号已被禁用" });
+      const token = issueSession(user.username, user.role);
+      return sendJSON(res, 200, { token, username: user.username, role: user.role });
+    }
+
+    // 注册（公开接口，role=user、status=active，不允许注册 admin）
+    if (p === "/api/register" && req.method === "POST") {
+      const body = await readBody(req);
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "");
+      if (!USERNAME_RE.test(username)) {
+        return sendJSON(res, 400, { error: "账号需为 2-32 位字母、数字、中文、下划线或短横线" });
+      }
+      if (password.length < 6) return sendJSON(res, 400, { error: "密码至少需要 6 位字符" });
+      if (username.toLowerCase() === "admin") {
+        return sendJSON(res, 400, { error: "账号已存在" });
+      }
+      if (db.findAccount(username)) return sendJSON(res, 400, { error: "账号已存在" });
+      const salt = crypto.randomBytes(8).toString("hex");
+      const account = db.createAccount({
+        username,
+        salt,
+        passwordHash: db.hashPassword(password, salt),
+        role: "user",
+        status: "active",
+      });
+      return sendJSON(res, 201, publicAccount(account));
+    }
+
+    // 忘记密码：第一步验证账号 + 密钥（密钥必须在后端校验）
+    if (p === "/api/verify-key" && req.method === "POST") {
+      const body = await readBody(req);
+      const account = String(body.account || "").trim();
+      const key = String(body.key || "");
+      if (!account) return sendJSON(res, 400, { error: "请输入账号" });
+      const user = db.findAccount(account);
+      if (!user) return sendJSON(res, 404, { error: "账号不存在" });
+      if (key !== KEY_SECRET) return sendJSON(res, 403, { error: "密钥错误" });
+      return sendJSON(res, 200, { ok: true, username: user.username });
+    }
+
+    // 忘记密码：第二步修改密码（后端再次校验密钥，防止只靠前端判断）
+    if (p === "/api/forgot-password" && req.method === "POST") {
+      const body = await readBody(req);
+      const account = String(body.account || "").trim();
+      const key = String(body.key || "");
+      const newPassword = String(body.newPassword || "");
+      if (!account) return sendJSON(res, 400, { error: "请输入账号" });
+      const user = db.findAccount(account);
+      if (!user) return sendJSON(res, 404, { error: "账号不存在" });
+      if (key !== KEY_SECRET) return sendJSON(res, 403, { error: "密钥错误" });
+      if (newPassword.length < 6) return sendJSON(res, 400, { error: "新密码至少需要 6 位字符" });
+      const salt = crypto.randomBytes(8).toString("hex");
+      db.updatePassword(user.id, salt, db.hashPassword(newPassword, salt));
+      invalidateUserSessions(user.username);
+      return sendJSON(res, 200, { ok: true, username: user.username });
+    }
+
+    // 退出
+    if (p === "/api/logout" && req.method === "POST") {
+      const token = getToken(req);
+      if (token) sessions.delete(token);
+      return sendJSON(res, 200, { ok: true });
+    }
+
+    // 账号列表（登录用户可查看）
+    if (p === "/api/accounts" && req.method === "GET") {
+      const s = getSession(req);
+      if (!s) return sendJSON(res, 401, { error: "未登录" });
+      return sendJSON(res, 200, {
+        username: s.username,
+        role: s.role,
+        accounts: db.listAccounts().map(publicAccount),
+      });
+    }
+
+    // 添加账号（管理员）
+    if (p === "/api/accounts" && req.method === "POST") {
+      const s = getSession(req);
+      if (!s) return sendJSON(res, 401, { error: "未登录" });
+      if (s.role !== "admin") return sendJSON(res, 403, { error: "需要管理员权限" });
+      const body = await readBody(req);
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "");
+      if (!USERNAME_RE.test(username)) {
+        return sendJSON(res, 400, { error: "账号需为 2-32 位字母、数字、中文、下划线或短横线" });
+      }
+      if (password.length < 6) return sendJSON(res, 400, { error: "密码至少需要 6 位字符" });
+      if (db.findAccount(username)) return sendJSON(res, 400, { error: "账号已存在" });
+      const salt = crypto.randomBytes(8).toString("hex");
+      const account = db.createAccount({
+        username,
+        salt,
+        passwordHash: db.hashPassword(password, salt),
+        role: "user",
+        status: body.status === "disabled" ? "disabled" : "active",
+      });
+      return sendJSON(res, 201, publicAccount(account));
+    }
+
+    // 修改账号状态（管理员）
+    if (p.startsWith("/api/accounts/") && req.method === "PATCH") {
+      const s = getSession(req);
+      if (!s) return sendJSON(res, 401, { error: "未登录" });
+      if (s.role !== "admin") return sendJSON(res, 403, { error: "需要管理员权限" });
+      const id = p.slice("/api/accounts/".length);
+      const target = db.findAccountById(id);
+      if (!target) return sendJSON(res, 404, { error: "账号不存在" });
+      const body = await readBody(req);
+      if (body.status !== "active" && body.status !== "disabled") {
+        return sendJSON(res, 400, { error: "状态只能是 active 或 disabled" });
+      }
+      if (target.role === "admin" && body.status === "disabled") {
+        return sendJSON(res, 400, { error: "不能禁用管理员账号" });
+      }
+      const updated = db.updateStatus(id, body.status);
+      return sendJSON(res, 200, publicAccount(updated));
+    }
+
+    // 删除账号（管理员）
+    if (p.startsWith("/api/accounts/") && req.method === "DELETE") {
+      const s = getSession(req);
+      if (!s) return sendJSON(res, 401, { error: "未登录" });
+      if (s.role !== "admin") return sendJSON(res, 403, { error: "需要管理员权限" });
+      const id = p.slice("/api/accounts/".length);
+      const target = db.findAccountById(id);
+      if (!target) return sendJSON(res, 404, { error: "账号不存在" });
+      if (target.role === "admin") return sendJSON(res, 400, { error: "不能删除管理员账号" });
+      db.deleteAccount(id);
+      return sendJSON(res, 200, { ok: true });
+    }
+
+    // 静态页面（前端）
+    if (p === "/" || p === "/index.html") return serveStatic(res, LOGIN_PAGE);
+    if (
+      p === "/register.html" ||
+      p === "/forgot.html" ||
+      p === "/admin.html" ||
+      p === "/user.html"
+    ) {
+      return serveStatic(res, path.join(FRONTEND_DIR, path.basename(p)));
+    }
+    if (p === "/README.md") return serveStatic(res, path.join(PROJECT_ROOT, "README.md"));
+
+    sendJSON(res, 404, { error: "Not Found" });
+  } catch (e) {
+    sendJSON(res, 400, { error: "请求格式错误" });
+  }
+});
+
+server.on("error", (e) => {
+  if (e.code === "EADDRINUSE") {
+    console.error(`端口 ${PORT} 已被占用，请先关闭占用程序后重试。`);
+  } else {
+    console.error(e);
+  }
+  process.exit(1);
+});
+
+server.listen(PORT, () => {
+  console.log("========================================");
+  console.log("  动画角色登录系统已启动（MySQL）");
+  console.log(`  访问地址：http://localhost:${PORT}`);
+  console.log("  管理员：admin / 123456");
+  console.log("========================================");
+});

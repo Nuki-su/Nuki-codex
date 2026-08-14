@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录</title>
+  <link rel="icon" href="data:," />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --ink: #1a1a2e;
+      --accent: #6d28d9;
+      --accent-bright: #8b5cf6;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--ink);
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* ============ 整体布局：左右 50/50 ============ */
+    #login-page {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      height: 100vh;
+    }
+
+    /* ============ 左侧：角色区域 ============ */
+    .left-panel {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(150deg, #f0ebf6 0%, #e3dbec 46%, #cfc4de 100%);
+      padding: 36px 48px 32px;
+      overflow: hidden;
+    }
+
+    /* 柔和光晕：不抢角色主体 */
+    .left-panel::before {
+      content: "";
+      position: absolute;
+      bottom: 6%;
+      left: 4%;
+      width: 380px;
+      height: 380px;
+      background: rgba(124, 58, 237, 0.12);
+      border-radius: 50%;
+      filter: blur(100px);
+    }
+
+    .left-panel::after {
+      content: "";
+      position: absolute;
+      top: 12%;
+      right: 8%;
+      width: 300px;
+      height: 300px;
+      background: rgba(255, 154, 107, 0.14);
+      border-radius: 50%;
+      filter: blur(90px);
+    }
+
+    .characters-wrapper {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .left-panel .footer-links {
+      display: flex;
+      gap: 28px;
+      font-size: 13px;
+      color: rgba(70, 58, 88, 0.62);
+      z-index: 10;
+      position: relative;
+    }
+
+    .left-panel .footer-links a {
+      color: inherit;
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .left-panel .footer-links a:hover {
+      color: #333;
+    }
+
+    /* ============ 角色舞台 ============ */
+    .characters-scene {
+      position: relative;
+      width: 560px;
+      max-width: 96%;
+      height: 430px;
+    }
+
+    /* 角色脚下的柔和阴影 */
+    .characters-scene::after {
+      content: "";
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 460px;
+      height: 40px;
+      background: radial-gradient(ellipse, rgba(55, 35, 88, 0.24), transparent 68%);
+      filter: blur(8px);
+      z-index: 0;
+    }
+
+    .character {
+      position: absolute;
+      bottom: 0;
+      transform-origin: bottom center;
+      will-change: transform;
+      transition: transform 0.8s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+
+    /* 身体：独立于状态位移的轻微“呼吸” */
+    .char-body {
+      position: absolute;
+      inset: 0;
+      animation: charBob var(--bob-dur, 5s) ease-in-out infinite;
+      animation-delay: var(--bob-delay, 0s);
+      filter: drop-shadow(0 12px 18px rgba(48, 30, 80, 0.16));
+    }
+
+    @keyframes charBob {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-3px) rotate(0.5deg); }
+    }
+
+    /* ============ 四个角色：尺寸、圆角、遮挡 ============ */
+    /* 橙色：左前（半圆） */
+    .char-orange {
+      left: 10px;
+      width: 250px;
+      height: 205px;
+      z-index: 3;
+      --bob-dur: 4.2s;
+      --bob-delay: -0.6s;
+    }
+
+    .char-orange .char-body {
+      background: linear-gradient(180deg, #ffb28e 0%, #ff9a70 55%, #f8895d 100%);
+      border-radius: 125px 125px 6px 6px;
+      box-shadow:
+        inset 0 3px 0 rgba(255, 255, 255, 0.28),
+        inset 0 -18px 42px rgba(186, 86, 46, 0.2);
+    }
+
+    /* 紫色：中央高个（矩形） */
+    .char-purple {
+      left: 150px;
+      width: 190px;
+      height: 410px;
+      z-index: 1;
+      --bob-dur: 4.8s;
+      --bob-delay: 0s;
+    }
+
+    .char-purple .char-body {
+      background: linear-gradient(180deg, #8b5cf6 0%, #6d28d9 58%, #5720b3 100%);
+      border-radius: 26px 26px 6px 6px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.16),
+        inset 0 -34px 60px rgba(28, 8, 66, 0.28);
+    }
+
+    /* 黑色：中央偏右（矩形，略矮，叠在紫色前面一点） */
+    .char-black {
+      left: 315px;
+      width: 130px;
+      height: 310px;
+      z-index: 2;
+      --bob-dur: 5.4s;
+      --bob-delay: -1.2s;
+    }
+
+    .char-black .char-body {
+      background: linear-gradient(180deg, #4b4b56 0%, #36363f 58%, #26262e 100%);
+      border-radius: 20px 20px 5px 5px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.1),
+        inset 0 -26px 50px rgba(0, 0, 0, 0.3);
+    }
+
+    /* 黄色：右前（圆角矩形） */
+    .char-yellow {
+      left: 400px;
+      width: 155px;
+      height: 230px;
+      z-index: 4;
+      --bob-dur: 5s;
+      --bob-delay: -2s;
+    }
+
+    .char-yellow .char-body {
+      background: linear-gradient(180deg, #f7e476 0%, #efd950 55%, #e2c63e 100%);
+      border-radius: 78px 78px 5px 5px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.34),
+        inset 0 -20px 42px rgba(168, 138, 18, 0.22);
+    }
+
+    /* ============ 眼睛 ============ */
+    .eyes {
+      position: absolute;
+      display: flex;
+      z-index: 2;
+      transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.55s ease;
+    }
+
+    .eyeball {
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffffff, #e9e9f2 72%);
+      box-shadow: 0 2px 5px rgba(25, 15, 45, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: transform 0.16s ease;
+    }
+
+    .pupil {
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #555560, #20202a 75%);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28);
+      transition: transform 0.12s ease-out;
+    }
+
+    .bare-pupil {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #555560, #20202a 75%);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28);
+      transition: transform 0.3s ease-out;
+    }
+
+    /* 眨眼：低频、快速 */
+    @keyframes blink {
+      0%, 100% { transform: scaleY(1); }
+      50% { transform: scaleY(0.08); }
+    }
+
+    .eyeball.blinking {
+      animation: blink 0.16s ease;
+    }
+
+    /* ============ 紫色角色的手（遮眼） ============ */
+    .char-purple .hands {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      z-index: 3;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    .char-purple .hand {
+      width: 42px;
+      height: 84px;
+      background: linear-gradient(180deg, #7b4dff 0%, #5b21b6 100%);
+      border-radius: 21px 21px 14px 14px;
+      box-shadow:
+        inset 0 -12px 0 rgba(0, 0, 0, 0.14),
+        0 4px 10px rgba(45, 20, 90, 0.22);
+      transform: translateY(18px) rotate(-4deg);
+      transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+
+    .char-purple .hand + .hand {
+      transform: translateY(18px) rotate(4deg);
+    }
+
+    /* ============ 嘴巴 ============ */
+    .orange-happy,
+    .orange-sad {
+      position: absolute;
+      left: 50%;
+      top: 118px;
+      transform: translateX(-50%);
+      width: 30px;
+      height: 14px;
+      z-index: 2;
+      transition: opacity 0.45s ease;
+    }
+
+    .orange-happy {
+      border: 3.5px solid #5c3419;
+      border-bottom: none;
+      border-radius: 14px 14px 0 0;
+    }
+
+    .orange-sad {
+      border: 3.5px solid #5c3419;
+      border-top: none;
+      border-radius: 0 0 14px 14px;
+      opacity: 0;
+    }
+
+    .yellow-mouth {
+      position: absolute;
+      left: 50%;
+      top: 128px;
+      transform: translateX(-50%);
+      width: 54px;
+      height: 5px;
+      background: #5c4a16;
+      border-radius: 3px;
+      z-index: 2;
+      transition: all 0.7s ease;
+    }
+
+    /* ============ 摇头动画 ============ */
+    @keyframes shakeHead {
+      0%, 100% { translate: 0 0; }
+      10% { translate: -9px 0; }
+      20% { translate: 7px 0; }
+      30% { translate: -6px 0; }
+      40% { translate: 5px 0; }
+      50% { translate: -4px 0; }
+      60% { translate: 3px 0; }
+      70% { translate: -2px 0; }
+      80% { translate: 1px 0; }
+      90% { translate: -0.5px 0; }
+    }
+
+    .eyes.shake-head,
+    .yellow-mouth.shake-head,
+    .orange-happy.shake-head,
+    .orange-sad.shake-head {
+      animation: shakeHead 0.85s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    /* ============ 角色状态（所有 transform 统一叠加 --lean，互不覆盖） ============ */
+    /* 空闲：跟随鼠标轻微倾斜（--lean 由 JS 缓动写入） */
+    #characters-scene[data-state="idle"] .char-purple {
+      transform: rotate(calc(var(--lean, 0) * 3.5deg)) translateX(calc(var(--lean, 0) * 6px));
+    }
+
+    #characters-scene[data-state="idle"] .char-black {
+      transform: rotate(calc(var(--lean, 0) * 2.5deg)) translateX(calc(var(--lean, 0) * 4px));
+    }
+
+    #characters-scene[data-state="idle"] .char-orange {
+      transform: rotate(calc(var(--lean, 0) * 3deg)) translateX(calc(var(--lean, 0) * 5px));
+    }
+
+    #characters-scene[data-state="idle"] .char-yellow {
+      transform: rotate(calc(var(--lean, 0) * 2deg)) translateX(calc(var(--lean, 0) * 3px));
+    }
+
+    /* 输入账号：向表单方向（右侧）倾斜靠近，动作略有差异 */
+    #characters-scene[data-state="email"] .char-purple {
+      transform: rotate(calc(var(--lean, 0) * 3.5deg + 5deg)) translateX(calc(var(--lean, 0) * 6px + 16px)) scaleY(1.04);
+    }
+
+    #characters-scene[data-state="email"] .char-black {
+      transform: rotate(calc(var(--lean, 0) * 2.5deg + 3.5deg)) translateX(calc(var(--lean, 0) * 4px + 12px)) scaleY(1.05);
+    }
+
+    #characters-scene[data-state="email"] .char-orange {
+      transform: rotate(calc(var(--lean, 0) * 3deg + 4deg)) translateX(calc(var(--lean, 0) * 5px + 10px)) scaleY(1.02);
+    }
+
+    #characters-scene[data-state="email"] .char-yellow {
+      transform: rotate(calc(var(--lean, 0) * 2deg + 3deg)) translateX(calc(var(--lean, 0) * 3px + 8px)) scaleY(1.03);
+    }
+
+    /* 输入密码：害羞回避 + 紫色遮眼，手与身体同步 */
+    #characters-scene[data-state="password"] .char-purple {
+      transform: rotate(calc(var(--lean, 0) * 3.5deg - 8deg)) translateX(calc(var(--lean, 0) * 6px - 16px)) scaleY(1.02);
+    }
+
+    #characters-scene[data-state="password"] .char-black {
+      transform: rotate(calc(var(--lean, 0) * 2.5deg + 7deg)) translateX(calc(var(--lean, 0) * 4px + 14px)) scaleY(1.02);
+    }
+
+    #characters-scene[data-state="password"] .char-orange {
+      transform: rotate(calc(var(--lean, 0) * 3deg - 7deg)) translateX(calc(var(--lean, 0) * 5px - 12px));
+    }
+
+    #characters-scene[data-state="password"] .char-yellow {
+      transform: rotate(calc(var(--lean, 0) * 2deg + 8deg)) translateX(calc(var(--lean, 0) * 3px + 14px));
+    }
+
+    #characters-scene[data-state="password"] .char-purple .hands {
+      opacity: 1;
+    }
+
+    #characters-scene[data-state="password"] .char-purple .hand {
+      transform: translateY(0) rotate(-4deg);
+    }
+
+    #characters-scene[data-state="password"] .char-purple .hand + .hand {
+      transform: translateY(0) rotate(4deg);
+    }
+
+    #characters-scene[data-state="password"] .char-purple .eyes {
+      opacity: 0;
+      transform: scale(0.55);
+    }
+
+    /* 显示密码：放松、看向远处，紫色偶尔偷看 */
+    #characters-scene[data-state="show"] .char-purple {
+      transform: rotate(calc(var(--lean, 0) * 3.5deg + 3deg)) translateX(calc(var(--lean, 0) * 6px + 8px));
+    }
+
+    #characters-scene[data-state="show"] .char-black {
+      transform: rotate(calc(var(--lean, 0) * 2.5deg - 2deg)) translateX(calc(var(--lean, 0) * 4px - 5px));
+    }
+
+    #characters-scene[data-state="show"] .char-orange {
+      transform: rotate(calc(var(--lean, 0) * 3deg - 3deg)) translateX(calc(var(--lean, 0) * 5px - 6px));
+    }
+
+    #characters-scene[data-state="show"] .char-yellow {
+      transform: rotate(calc(var(--lean, 0) * 2deg - 3deg)) translateX(calc(var(--lean, 0) * 3px - 6px));
+    }
+
+    #characters-scene[data-state="show"] .char-purple .eyes.peek {
+      transform: translateX(10px);
+    }
+
+    /* 出错：整体收缩 + 橙色难过 */
+    #characters-scene[data-state="error"] .character {
+      transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+
+    #characters-scene[data-state="error"] .char-purple {
+      transform: rotate(calc(var(--lean, 0) * 3.5deg - 2deg)) scale(0.95);
+    }
+
+    #characters-scene[data-state="error"] .char-black {
+      transform: rotate(calc(var(--lean, 0) * 2.5deg + 2deg)) scale(0.95);
+    }
+
+    #characters-scene[data-state="error"] .char-orange {
+      transform: rotate(calc(var(--lean, 0) * 3deg - 2deg)) scale(0.95);
+    }
+
+    #characters-scene[data-state="error"] .char-yellow {
+      transform: rotate(calc(var(--lean, 0) * 2deg + 2deg)) scale(0.95);
+    }
+
+    #characters-scene[data-state="error"] .orange-happy {
+      opacity: 0;
+    }
+
+    #characters-scene[data-state="error"] .orange-sad {
+      opacity: 1;
+    }
+
+    /* ============ 右侧：登录表单 ============ */
+    .right-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      padding: 40px;
+    }
+
+    .form-container {
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .sparkle-icon {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .sparkle-icon svg {
+      width: 34px;
+      height: 34px;
+    }
+
+    .form-header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .form-header h1 {
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+
+    .form-header p {
+      font-size: 14px;
+      color: #999;
+    }
+
+    .form-group {
+      margin-bottom: 22px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: #444;
+      margin-bottom: 8px;
+    }
+
+    .form-group .input-wrapper {
+      position: relative;
+    }
+
+    .form-group input {
+      width: 100%;
+      height: 52px;
+      border: none;
+      border-bottom: 1.5px solid #e6e6e6;
+      padding: 0 40px 0 0;
+      font-size: 15px;
+      font-family: inherit;
+      color: var(--ink);
+      background: transparent;
+      outline: none;
+      transition: border-color 0.3s;
+    }
+
+    .form-group input:focus {
+      border-bottom-color: var(--accent);
+    }
+
+    .form-group input::placeholder {
+      color: #ccc;
+    }
+
+    .form-group input[type="password"]:not(:placeholder-shown) {
+      font-family: inherit;
+      letter-spacing: 2px;
+    }
+
+    .form-group input[type="password"]::-ms-reveal,
+    .form-group input[type="password"]::-ms-clear {
+      display: none;
+    }
+
+    .toggle-password {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #777;
+      padding: 6px;
+      transition: color 0.2s;
+      display: inline-flex;
+    }
+
+    .toggle-password:hover {
+      color: #333;
+    }
+
+    .toggle-password .eye-off {
+      display: none;
+    }
+
+    .toggle-password.show .eye-on {
+      display: none;
+    }
+
+    .toggle-password.show .eye-off {
+      display: block;
+    }
+
+    .form-options {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 26px;
+    }
+
+    .remember-me {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #666;
+      cursor: pointer;
+    }
+
+    .remember-me input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .form-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .forgot-link,
+    .register-link {
+      font-size: 13px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+      transition: opacity 0.2s;
+    }
+
+    .forgot-link:hover,
+    .register-link:hover {
+      opacity: 0.8;
+    }
+
+    .error-msg,
+    .success-msg {
+      display: none;
+      padding: 10px 14px;
+      font-size: 13px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .error-msg {
+      color: #dc2626;
+      background: rgba(220, 38, 38, 0.08);
+      border: 1px solid rgba(220, 38, 38, 0.2);
+    }
+
+    .success-msg {
+      color: #16a34a;
+      background: rgba(22, 163, 74, 0.08);
+      border: 1px solid rgba(22, 163, 74, 0.2);
+    }
+
+    .error-msg.visible,
+    .success-msg.visible {
+      display: block;
+    }
+
+    .form-group input.error {
+      border-bottom-color: #dc2626;
+    }
+
+    .form-group label.error-label {
+      color: #dc2626;
+    }
+
+    /* ============ 登录按钮：文字滑出 + 紫色背景滑入 ============ */
+    .btn-login {
+      position: relative;
+      width: 100%;
+      height: 52px;
+      border-radius: 26px;
+      border: 1.5px solid var(--ink);
+      background: var(--ink);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .btn-login:active {
+      transform: scale(0.985);
+    }
+
+    .btn-login .btn-text {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.25s ease 0.08s;
+    }
+
+    .btn-login .btn-hover-content {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 26px;
+      transform: translateX(-105%);
+      opacity: 0;
+      transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.3s ease;
+      will-change: transform;
+    }
+
+    .btn-login:hover .btn-text {
+      transform: translateX(26px);
+      opacity: 0;
+    }
+
+    .btn-login:hover .btn-hover-content {
+      transform: translateX(0);
+      opacity: 1;
+    }
+
+    /* ============ 响应式 ============ */
+    @media (max-width: 900px) {
+      #login-page {
+        grid-template-columns: 1fr;
+      }
+
+      .left-panel {
+        display: none;
+      }
+
+      .right-panel {
+        padding: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="login-page">
+    <!-- 左侧：动画角色 -->
+    <div class="left-panel">
+      <div class="characters-wrapper">
+        <div class="characters-scene" id="characters-scene" data-state="idle">
+          <!-- 橙色：左前 -->
+          <div class="character char-orange">
+            <div class="char-body">
+              <div class="eyes" style="left: 88px; top: 62px; gap: 46px">
+                <div class="bare-pupil"></div>
+                <div class="bare-pupil"></div>
+              </div>
+              <div class="orange-happy"></div>
+              <div class="orange-sad"></div>
+            </div>
+          </div>
+
+          <!-- 紫色：中央高个 -->
+          <div class="character char-purple">
+            <div class="char-body">
+              <div class="hands">
+                <div class="hand"></div>
+                <div class="hand"></div>
+              </div>
+              <div class="eyes" id="purple-eyes" style="left: 58px; top: 68px; gap: 30px">
+                <div class="eyeball" style="width: 22px; height: 22px">
+                  <div class="pupil" style="width: 8px; height: 8px"></div>
+                </div>
+                <div class="eyeball" style="width: 22px; height: 22px">
+                  <div class="pupil" style="width: 8px; height: 8px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 黑色：中央偏右 -->
+          <div class="character char-black">
+            <div class="char-body">
+              <div class="eyes" id="black-eyes" style="left: 34px; top: 54px; gap: 24px">
+                <div class="eyeball" style="width: 19px; height: 19px">
+                  <div class="pupil" style="width: 7px; height: 7px"></div>
+                </div>
+                <div class="eyeball" style="width: 19px; height: 19px">
+                  <div class="pupil" style="width: 7px; height: 7px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 黄色：右前 -->
+          <div class="character char-yellow">
+            <div class="char-body">
+              <div class="eyes" style="left: 48px; top: 62px; gap: 26px">
+                <div class="eyeball" style="width: 17px; height: 17px">
+                  <div class="pupil" style="width: 6px; height: 6px"></div>
+                </div>
+                <div class="eyeball" style="width: 17px; height: 17px">
+                  <div class="pupil" style="width: 6px; height: 6px"></div>
+                </div>
+              </div>
+              <div class="yellow-mouth"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-links">
+        <a href="#">隐私政策</a>
+        <a href="#">服务条款</a>
+        <a href="#">联系我们</a>
+      </div>
+    </div>
+
+    <!-- 右侧：登录表单 -->
+    <div class="right-panel">
+      <div class="form-container">
+        <div class="sparkle-icon">
+          <svg viewBox="0 0 24 24" fill="#6d28d9">
+            <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
+          </svg>
+        </div>
+
+        <div class="form-header">
+          <h1>欢迎回来</h1>
+          <p>登录后继续你的旅程</p>
+        </div>
+
+        <div class="error-msg" id="error-msg"></div>
+        <div class="success-msg" id="success-msg"></div>
+
+        <form id="login-form" novalidate>
+          <div class="form-group">
+            <label for="account" id="account-label">账号</label>
+            <div class="input-wrapper">
+              <input id="account" type="text" placeholder="请输入账号" autocomplete="username" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="password" id="password-label">密码</label>
+            <div class="input-wrapper">
+              <input id="password" type="password" placeholder="请输入密码" autocomplete="current-password" />
+              <button type="button" class="toggle-password" id="toggle-password" aria-label="显示密码" aria-pressed="false">
+                <svg class="eye-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg class="eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                  <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                  <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-options">
+            <label class="remember-me">
+              <input type="checkbox" checked />
+              记住我
+            </label>
+            <div class="form-links">
+              <a class="forgot-link" href="forgot.html">忘记密码？</a>
+              <a class="register-link" href="register.html">立即注册</a>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-login" id="btn-login">
+            <span class="btn-text">登 录</span>
+            <span class="btn-hover-content">
+              进入
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14" />
+                <path d="M13 6l6 6-6 6" />
+              </svg>
+            </span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============ 元素引用 ============
+    const scene = document.getElementById("characters-scene");
+    const accountInput = document.getElementById("account");
+    const passwordInput = document.getElementById("password");
+    const toggleBtn = document.getElementById("toggle-password");
+    const form = document.getElementById("login-form");
+    const errorMsg = document.getElementById("error-msg");
+    const successMsg = document.getElementById("success-msg");
+    const accountLabel = document.getElementById("account-label");
+    const passwordLabel = document.getElementById("password-label");
+    const purpleEyes = document.getElementById("purple-eyes");
+    const blackEyes = document.getElementById("black-eyes");
+
+    let showPassword = false;
+    let mouseX = 0;
+    let mouseY = 0;
+    let lean = 0;
+    let purplePeek = false;
+    let submitting = false;
+
+    // ============ 眼睛：缓动跟随 + 状态视线（只改 pupil 的 transform，不影响角色状态） ============
+    const pupils = Array.from(document.querySelectorAll(".pupil, .bare-pupil")).map((el) => {
+      const group = el.closest(".char-purple")
+        ? "purple"
+        : el.closest(".char-black")
+        ? "black"
+        : el.closest(".char-yellow")
+        ? "yellow"
+        : "orange";
+      const max = el.classList.contains("bare-pupil") ? 7 : { purple: 3.5, black: 4, yellow: 4.5 }[group] || 3.5;
+      const look = { purple: [5, 0], black: [4, 0], yellow: [4, 0], orange: [4, 0] }[group];
+      const away = { purple: [-6, 1.5], black: [-7, 1], yellow: [-6, 1], orange: [-6, 1] }[group];
+      return {
+        el,
+        group,
+        max,
+        look,
+        away,
+        anchor: el.closest(".eyeball") || el.parentElement,
+        curX: 0,
+        curY: 0,
+      };
+    });
+
+    function animationLoop() {
+      // --lean：鼠标跟随，缓动写入，供 CSS 状态 transform 叠加使用
+      const targetLean =
+        scene.dataset.state === "idle"
+          ? Math.max(-1, Math.min(1, (mouseX - window.innerWidth / 2) / (window.innerWidth / 2)))
+          : 0;
+      lean += (targetLean - lean) * 0.06;
+      scene.style.setProperty("--lean", lean.toFixed(4));
+
+      const st = scene.dataset.state;
+      for (const p of pupils) {
+        const rect = p.anchor.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = mouseX - cx;
+        const dy = mouseY - cy;
+        const rawDist = Math.hypot(dx, dy);
+        const dist = Math.min(rawDist, p.max);
+        const angle = Math.atan2(dy, dx);
+        let ox = Math.cos(angle) * dist;
+        let oy = Math.sin(angle) * dist;
+
+        if (st === "email") {
+          ox += p.look[0];
+          oy += p.look[1];
+        } else if (st === "password") {
+          ox += p.away[0];
+          oy += p.away[1];
+        } else if (st === "show") {
+          ox += p.group === "purple" && purplePeek ? 6 : -2;
+        } else if (st === "error") {
+          oy += 1.5;
+        }
+
+        p.curX += (ox - p.curX) * 0.12;
+        p.curY += (oy - p.curY) * 0.12;
+        p.el.style.transform = `translate3d(${p.curX.toFixed(2)}px, ${p.curY.toFixed(2)}px, 0)`;
+      }
+      requestAnimationFrame(animationLoop);
+    }
+    requestAnimationFrame(animationLoop);
+
+    window.addEventListener(
+      "mousemove",
+      (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+      },
+      { passive: true }
+    );
+
+    // ============ 随机眨眼（低频，紫色/黑色） ============
+    const blinkable = Array.from(document.querySelectorAll("#purple-eyes .eyeball, #black-eyes .eyeball"));
+
+    function scheduleBlink() {
+      setTimeout(() => {
+        if (Math.random() < 0.7 && blinkable.length) {
+          const eye = blinkable[Math.floor(Math.random() * blinkable.length)];
+          eye.classList.add("blinking");
+          setTimeout(() => eye.classList.remove("blinking"), 170);
+        }
+        scheduleBlink();
+      }, 2600 + Math.random() * 2800);
+    }
+    scheduleBlink();
+
+    // ============ 显示密码时：紫色偶尔偷看 ============
+    function schedulePeek() {
+      setTimeout(() => {
+        if (scene.dataset.state === "show") {
+          purplePeek = true;
+          purpleEyes.classList.add("peek");
+          setTimeout(() => {
+            purplePeek = false;
+            purpleEyes.classList.remove("peek");
+          }, 1100);
+        }
+        schedulePeek();
+      }, 2600 + Math.random() * 2400);
+    }
+    schedulePeek();
+
+    // ============ 角色状态（统一由 data-state 控制） ============
+    function refreshState() {
+      const pwFocused = document.activeElement === passwordInput;
+      const pwHasText = passwordInput.value.length > 0;
+      const accountActive = document.activeElement === accountInput || accountInput.value.length > 0;
+
+      if (pwFocused && pwHasText && !showPassword) {
+        scene.dataset.state = "password";
+      } else if (pwFocused && showPassword) {
+        scene.dataset.state = "show";
+      } else if (accountActive) {
+        scene.dataset.state = "email";
+      } else {
+        scene.dataset.state = "idle";
+      }
+    }
+
+    accountInput.addEventListener("focus", refreshState);
+    accountInput.addEventListener("blur", refreshState);
+    accountInput.addEventListener("input", refreshState);
+    passwordInput.addEventListener("focus", refreshState);
+    passwordInput.addEventListener("blur", refreshState);
+    passwordInput.addEventListener("input", refreshState);
+
+    // ============ 显示/隐藏密码 ============
+    toggleBtn.addEventListener("click", () => {
+      showPassword = !showPassword;
+      passwordInput.type = showPassword ? "text" : "password";
+      toggleBtn.classList.toggle("show", showPassword);
+      toggleBtn.setAttribute("aria-pressed", String(showPassword));
+      passwordInput.focus();
+      refreshState();
+    });
+
+    // ============ 出错：摇头 + 难过 ============
+    function shakeHeads() {
+      const parts = document.querySelectorAll(".eyes, .yellow-mouth, .orange-happy, .orange-sad");
+      parts.forEach((p) => p.classList.add("shake-head"));
+      setTimeout(() => parts.forEach((p) => p.classList.remove("shake-head")), 880);
+    }
+
+    function enterError(message) {
+      errorMsg.textContent = message;
+      errorMsg.classList.add("visible");
+      successMsg.classList.remove("visible");
+      accountInput.classList.add("error");
+      passwordInput.classList.add("error");
+      accountLabel.classList.add("error-label");
+      passwordLabel.classList.add("error-label");
+      scene.dataset.state = "error";
+      shakeHeads();
+      // 动画结束后恢复正常状态，不长期停留在错误状态
+      setTimeout(() => {
+        if (scene.dataset.state === "error") refreshState();
+      }, 1500);
+    }
+
+    function clearErrors() {
+      errorMsg.classList.remove("visible");
+      successMsg.classList.remove("visible");
+      accountInput.classList.remove("error");
+      passwordInput.classList.remove("error");
+      accountLabel.classList.remove("error-label");
+      passwordLabel.classList.remove("error-label");
+    }
+
+    [accountInput, passwordInput].forEach((input) => {
+      input.addEventListener("input", () => {
+        clearErrors();
+        if (scene.dataset.state === "error") refreshState();
+      });
+    });
+
+    // ============ 登录：客户端校验 + 请求本地服务器 ============
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (submitting) return;
+      clearErrors();
+
+      const accountOk = accountInput.value.trim().length > 0;
+      const passwordOk = passwordInput.value.length >= 6;
+
+      if (!accountOk || !passwordOk) {
+        enterError(!accountOk ? "请输入账号" : "密码至少需要 6 位字符");
+        return;
+      }
+
+      submitting = true;
+      const btn = document.getElementById("btn-login");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            account: accountInput.value.trim(),
+            password: passwordInput.value,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          localStorage.setItem("token", data.token);
+          localStorage.setItem("username", data.username);
+          localStorage.setItem("role", data.role);
+          successMsg.textContent = "登录成功，正在进入…";
+          successMsg.classList.add("visible");
+          scene.dataset.state = "email";
+          setTimeout(() => {
+            location.href = data.role === "admin" ? "/admin.html" : "/user.html";
+          }, 650);
+        } else {
+          const data = await res.json().catch(() => ({}));
+          enterError(data.error || "账号或密码错误");
+          submitting = false;
+          btn.disabled = false;
+        }
+      } catch (err) {
+        enterError("无法连接本地服务器，请先运行 start.bat 启动服务");
+        submitting = false;
+        btn.disabled = false;
+      }
+    });
+
+    // ============ 演示辅助：?state=email / password / show ============
+    const demoState = new URLSearchParams(location.search).get("state");
+    if (demoState === "email") {
+      accountInput.value = "demo";
+      scene.dataset.state = "email";
+    } else if (demoState === "password" || demoState === "show") {
+      accountInput.value = "demo";
+      passwordInput.value = "123456";
+      showPassword = demoState === "show";
+      passwordInput.type = showPassword ? "text" : "password";
+      toggleBtn.classList.toggle("show", showPassword);
+      scene.dataset.state = demoState;
+    }
+  </script>
+</body>
+</html>

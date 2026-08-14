@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理后台</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "Inter", -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f4f2f8;
+      min-height: 100vh;
+      color: #1a1a2e;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #1a1a2e;
+      color: #fff;
+      padding: 16px 32px;
+    }
+    .topbar .brand { font-size: 18px; font-weight: 700; }
+    .topbar .brand span { color: #a78bfa; }
+    .topbar .user { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+    .topbar button {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .topbar button:hover { background: rgba(255, 255, 255, 0.22); }
+    main { max-width: 860px; margin: 32px auto; padding: 0 20px; }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 6px 24px rgba(26, 26, 46, 0.08);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .card h2 { font-size: 17px; margin-bottom: 16px; }
+    #add-form { display: flex; gap: 12px; flex-wrap: wrap; }
+    #add-form input {
+      flex: 1;
+      min-width: 180px;
+      height: 42px;
+      padding: 0 12px;
+      border: 1.5px solid #ddd;
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    #add-form input:focus { border-color: #6d28d9; }
+    #add-form button {
+      height: 42px;
+      padding: 0 20px;
+      border: none;
+      border-radius: 10px;
+      background: #6d28d9;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #add-form button:hover { background: #5b21b6; }
+    .msg { margin-top: 12px; font-size: 13px; color: #16a34a; }
+    .msg.error { color: #dc2626; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      font-size: 14px;
+      border-bottom: 1px solid #eee;
+    }
+    th { color: #888; font-weight: 600; font-size: 13px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge.active { background: #dcfce7; color: #15803d; }
+    .badge.disabled { background: #fee2e2; color: #b91c1c; }
+    .badge.role-admin { background: #ede9fe; color: #6d28d9; }
+    .badge.role-user { background: #e0f2fe; color: #0369a1; }
+    .actions { display: flex; gap: 8px; }
+    .actions button {
+      padding: 5px 12px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      background: #fff;
+      color: #333;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .actions button.toggle-active { color: #15803d; border-color: #86efac; }
+    .actions button.toggle-disabled { color: #b91c1c; border-color: #fca5a5; }
+    .actions button.danger { color: #b91c1c; border-color: #fca5a5; }
+    .actions button:hover { background: #f7f7f9; }
+    .actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">动画角色登录系统 <span>· 管理后台</span></div>
+    <div class="user">
+      <span>当前管理员：<strong id="who">-</strong></span>
+      <button id="logout">退出登录</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>添加账号</h2>
+      <form id="add-form">
+        <input id="new-username" placeholder="账号（2-32 位字符）" required />
+        <input id="new-password" type="password" placeholder="密码（至少 6 位）" required />
+        <button type="submit">添加账号</button>
+      </form>
+      <p class="msg" id="add-msg"></p>
+    </section>
+
+    <section class="card">
+      <h2>账号列表</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>账号</th>
+            <th>角色</th>
+            <th>状态</th>
+            <th>创建时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <p class="msg" id="list-msg"></p>
+    </section>
+  </main>
+
+  <script>
+    const token = localStorage.getItem("token");
+    if (!token) location.href = "/";
+
+    const who = document.getElementById("who");
+    const tbody = document.getElementById("tbody");
+    const addForm = document.getElementById("add-form");
+    const addMsg = document.getElementById("add-msg");
+    const listMsg = document.getElementById("list-msg");
+
+    function setMsg(el, text, isError) {
+      el.textContent = text || "";
+      el.classList.toggle("error", !!isError);
+    }
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, {
+        ...options,
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token, ...(options.headers || {}) },
+      });
+      if (res.status === 401) {
+        localStorage.removeItem("token");
+        location.href = "/";
+        throw new Error("未登录");
+      }
+      return res;
+    }
+
+    async function loadAccounts() {
+      const res = await api("/api/accounts");
+      const data = await res.json();
+      if (data.role !== "admin") {
+        location.href = "/user.html";
+        return;
+      }
+      who.textContent = data.username;
+      render(data.accounts);
+    }
+
+    function render(accounts) {
+      tbody.innerHTML = "";
+      if (!accounts.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:#999">暂无账号</td></tr>';
+        return;
+      }
+      for (const a of accounts) {
+        const tr = document.createElement("tr");
+        const isAdmin = a.role === "admin";
+        const statusText = a.status === "active" ? "启用" : "禁用";
+        tr.innerHTML = `
+          <td><strong>${a.username}</strong></td>
+          <td><span class="badge role-${a.role}">${isAdmin ? "管理员" : "用户"}</span></td>
+          <td><span class="badge ${a.status}">${statusText}</span></td>
+          <td>${new Date(a.createdAt).toLocaleString("zh-CN")}</td>
+          <td>
+            <div class="actions">
+              <button class="${a.status === "active" ? "toggle-disabled" : "toggle-active"}"
+                data-action="toggle" data-id="${a.id}" ${isAdmin ? "disabled" : ""}>
+                ${a.status === "active" ? "禁用" : "启用"}
+              </button>
+              <button class="danger" data-action="delete" data-id="${a.id}" ${isAdmin ? "disabled" : ""}>删除</button>
+            </div>
+          </td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    tbody.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      if (btn.dataset.action === "toggle") {
+        const status = btn.classList.contains("toggle-disabled") ? "disabled" : "active";
+        const res = await api("/api/accounts/" + id, {
+          method: "PATCH",
+          body: JSON.stringify({ status }),
+        });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          setMsg(listMsg, d.error || "操作失败", true);
+          return;
+        }
+        setMsg(listMsg, "状态已更新");
+        loadAccounts();
+      } else if (btn.dataset.action === "delete") {
+        if (!confirm("确定删除该账号吗？")) return;
+        const res = await api("/api/accounts/" + id, { method: "DELETE" });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          setMsg(listMsg, d.error || "删除失败", true);
+          return;
+        }
+        setMsg(listMsg, "账号已删除");
+        loadAccounts();
+      }
+    });
+
+    addForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("new-username").value.trim();
+      const password = document.getElementById("new-password").value;
+      const res = await api("/api/accounts", {
+        method: "POST",
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg(addMsg, data.error || "添加失败", true);
+        return;
+      }
+      addForm.reset();
+      setMsg(addMsg, `账号 ${data.username} 添加成功`);
+      loadAccounts();
+    });
+
+    document.getElementById("logout").addEventListener("click", async () => {
+      await api("/api/logout", { method: "POST" }).catch(() => {});
+      localStorage.removeItem("token");
+      localStorage.removeItem("username");
+      localStorage.removeItem("role");
+      location.href = "/";
+    });
+
+    loadAccounts();
+  </script>
+</body>
+</html>
