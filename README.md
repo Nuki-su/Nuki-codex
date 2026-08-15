@@ -9,7 +9,7 @@
 demo/
 ├── backend/                # 后端
 │   ├── server.js           # Node 服务器（端口 3000，提供页面与 API）
-│   └── db.js               # MySQL 数据库层
+│   └── db.js               # MySQL 数据库层（mysql2，支持 DATABASE_URL）
 ├── frontend/               # 前端（纯 HTML/CSS/JS，无构建步骤）
 │   ├── index.html          # 登录页（动画角色）
 │   ├── register.html       # 注册页
@@ -17,7 +17,12 @@ demo/
 │   ├── admin.html          # 管理后台
 │   ├── user.html           # 用户主页
 │   └── README.md           # 登录页说明
-├── start.bat               # 一键本地启动
+├── deploy.sh               # 国内服务器一键部署脚本（Ubuntu）
+├── package.json            # 依赖与启动脚本（npm start）
+├── .env.example            # 环境变量示例
+├── .gitignore
+├── start.bat               # Windows 本地一键启动
+├── start-server.ps1        # PowerShell 本地启动
 └── README.md               # 本文件
 ```
 
@@ -54,28 +59,6 @@ demo/
   改回本地的方法：删除这些环境变量，或把它们设回上面的默认值；也可以直接在 `backend\db.js` 顶部改回默认值
 - 如果本机 MySQL root 密码不是 `123456`：启动前先设置 `MYSQL_PASSWORD=你的密码`，
   或在 `backend\db.js` 顶部把 `MYSQL_PASSWORD` 改成你的密码（这属于本机个性化配置，不算改远端）
-
-## 部署到 Railway（上线公网）
-
-项目已经改造成"部署就绪"版本：数据库改用跨平台的 `mysql2` 连接库，所有配置走环境变量，
-Railway 可以直接跑。
-
-1. 前置：确认代码已推送到 GitHub（`Nuki-su/Nuki-codex`）
-2. 打开 https://railway.app ，用 GitHub 账号登录
-3. New Project → Deploy from GitHub repo → 选择 `Nuki-codex` → Deploy
-4. 添加 MySQL：New → Database → Add MySQL
-5. 在应用服务的 Variables 里添加 **DATABASE_URL**，值用 Railway 的变量引用：
-   `${{ MySQL.MYSQL_PRIVATE_URL }}`
-   （也就是把 MySQL 提供的连接串整个喂给 `DATABASE_URL`，代码通过它连接数据库）
-6. 可选：在 Variables 里设置 `ADMIN_PASSWORD`（管理员密码）和 `KEY_SECRET`
-   （密钥需与 `frontend/forgot.html` 里显示的值一致）
-7. 部署完成后，打开 Railway 生成的域名（形如 `https://xxx.up.railway.app`）
-8. 以后更新代码：本地 `git commit` 并推送，Railway 会自动重新部署
-
-说明：
-- Railway 有免费额度（每月约 $5），这个小项目基本够用；MySQL 插件按用量计费
-- 登录会话保存在内存中，Railway 重启后需要重新登录（演示场景可接受）
-- 部署后请务必通过 `ADMIN_PASSWORD` 修改管理员默认密码
 
 ## 部署到国内服务器（阿里云 / 腾讯云轻量）
 
@@ -170,29 +153,6 @@ Railway 可以直接跑。
 | `/api/accounts` | POST | 添加账号（需管理员） |
 | `/api/accounts/:id` | PATCH | 修改账号状态（需管理员） |
 | `/api/accounts/:id` | DELETE | 删除账号（需管理员） |
-
-## 移动到桌面
-
-> **重要**：移动/复制前，先关掉正在运行的服务器（任务管理器里结束 `node.exe`，
-> 否则文件夹被占用会提示"无法移动"）。
-
-任选一种方式：
-
-1. **手动复制（最稳，推荐）**：
-   - 打开资源管理器，进入 `C:\Users\Nuki\Documents\Codex\2026-08-14\cu-r\outputs\demo`
-   - 全选：`backend`、`frontend`、`start.bat`、`README.md` 这四个
-   - 复制（Ctrl+C）→ 打开 `C:\Users\Nuki\Desktop\demo` → 粘贴（Ctrl+V）
-2. **一键脚本**：双击本目录下的 `移动到桌面demo.bat`，会自动复制到 `C:\Users\Nuki\Desktop\demo`
-3. **PowerShell 命令**：在 PowerShell 里执行：
-   ```powershell
-   $src = "C:\Users\Nuki\Documents\Codex\2026-08-14\cu-r\outputs\demo"
-   $dst = "C:\Users\Nuki\Desktop\demo"
-   Copy-Item "$src\backend", "$src\frontend", "$src\start.bat", "$src\README.md" -Destination $dst -Recurse -Force
-   ```
-   或者直接运行脚本：`powershell -ExecutionPolicy Bypass -File move-to-desktop.ps1`
-
-移动完成后，在桌面的 `demo` 文件夹里双击 `start.bat` 即可启动（http://localhost:3000）。
-确认桌面版正常后，工作区里的旧副本可以自行删除。
 
 ## 直接用 PowerShell 启动（不用 bat）
 

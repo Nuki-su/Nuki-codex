@@ -3,3 +3,9 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# 本机专用辅助脚本（不入库，本地保留）
+移动到桌面demo.bat
+move-to-desktop.ps1
+push-to-github.ps1
+railway.json
