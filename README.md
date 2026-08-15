@@ -77,6 +77,47 @@ Railway 可以直接跑。
 - 登录会话保存在内存中，Railway 重启后需要重新登录（演示场景可接受）
 - 部署后请务必通过 `ADMIN_PASSWORD` 修改管理员默认密码
 
+## 部署到国内服务器（阿里云 / 腾讯云轻量）
+
+适合国内访问，推荐购买一台**轻量应用服务器**（2 核 2G 起步，Ubuntu 22.04，活动价一般
+几十到一百多元一年）。项目已兼容 Linux（mysql2 连接库，无 Windows 依赖）。
+
+### 方式一：命令行一键脚本（推荐）
+
+1. 把整个 `demo` 文件夹上传到服务器（可用宝塔面板、SFTP 工具，或 `scp -r`）
+2. SSH 登录服务器，进入 demo 目录执行：
+   ```bash
+   bash deploy.sh
+   ```
+3. 脚本会自动：装 Node.js 20 + MySQL → 建库 `login_system` 和专用账号 `app` →
+   生成 `.env`（DATABASE_URL 指向本机 MySQL）→ `npm install`（国内镜像）→
+   pm2 常驻启动，服务器重启也会自动拉起
+4. 改 `.env` 里的 `ADMIN_PASSWORD`（管理员密码）
+5. 云控制台安全组放行 **3000 端口**，访问 `http://服务器公网IP:3000`
+
+### 方式二：宝塔面板（图形界面）
+
+1. 服务器装宝塔面板，在面板里安装 **Nginx + MySQL 5.7/8.0 + Node 20**
+2. 宝塔建一个 MySQL 数据库和专用用户，记下账号密码
+3. 上传 `demo` 文件夹（比如放到 `/www/wwwroot/login`），进入目录执行
+   `npm install --registry=https://registry.npmmirror.com`
+4. 在项目目录创建 `.env`，填：
+   ```ini
+   DATABASE_URL=mysql://数据库用户:密码@127.0.0.1:3306/数据库名
+   ADMIN_PASSWORD=你的管理员密码
+   KEY_SECRET=swjhaoshuaiya
+   ```
+5. 命令行执行 `npm start` 或用 pm2 启动：`pm2 start backend/server.js --name login-system`
+6. 安全组放行 3000 端口（或用宝塔反向代理把域名/80 端口指到 3000）
+
+### 注意事项
+
+- 数据库专用账号不要用 root；`.env` 里不要提交真实密码（`.gitignore` 已忽略 `.env`）
+- 首次启动会自动建表（幂等），不会动已有数据
+- 想用域名 + HTTPS：装 Nginx，反向代理 `域名:80/443 → 127.0.0.1:3000`，再用
+  宝塔或 certbot 申请证书
+- 上线后记得改 `ADMIN_PASSWORD`，并撤销之前暴露的 GitHub 令牌
+
 ## 页面流程
 
 ```text
