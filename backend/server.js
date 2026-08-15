@@ -48,13 +48,22 @@ const MIME = {
 
 // ============ 初始化数据库 ============
 async function bootstrap() {
-  let lastErr;
-  const cfg = db.info();
-  if (!process.env.DB_HOST && !process.env.MYSQLHOST) {
-    console.warn("[数据库] 未检测到 DB_HOST 或 MYSQLHOST，正在使用默认 127.0.0.1。");
-    console.warn("[数据库] 如果部署在 Railway，请确认 MySQL 已创建并关联到本服务（Variables 里有 MYSQLHOST 等变量）。");
+  let cfg;
+  try {
+    cfg = db.info();
+  } catch (e) {
+    console.error("[数据库] " + e.message);
+    console.error("[提示] Railway 上请把 DATABASE_URL 设置为 ${{ MySQL.MYSQL_PRIVATE_URL }}；");
+    console.error("[提示] 本地请复制 .env.example 为 .env 并填写后重启。");
+    process.exit(1);
   }
-  console.log(`[数据库] 连接目标：${cfg.host}:${cfg.port}，用户 ${cfg.user}，库 ${cfg.database}`);
+  if (!process.env.DATABASE_URL && !process.env.DB_HOST && !process.env.MYSQLHOST) {
+    console.warn("[数据库] 未设置 DATABASE_URL / DB_HOST / MYSQLHOST，已使用默认本地地址。");
+    console.warn("[数据库] Railway 上请确认 MySQL 已创建并关联到本服务（DATABASE_URL 指向它）。");
+  }
+  console.log(
+    `[数据库] 连接目标：${cfg.host}:${cfg.port}，用户 ${cfg.user}，库 ${cfg.database}${cfg.viaUrl ? "（来源：DATABASE_URL）" : ""}`
+  );
   for (let i = 1; i <= 10; i++) {
     try {
       await db.init();

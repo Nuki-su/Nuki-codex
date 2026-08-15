@@ -64,12 +64,13 @@ Railway 可以直接跑。
 2. 打开 https://railway.app ，用 GitHub 账号登录
 3. New Project → Deploy from GitHub repo → 选择 `Nuki-codex` → Deploy
 4. 添加 MySQL：New → Database → Add MySQL
-   （Railway 会自动注入 `MYSQLHOST` / `MYSQLPORT` / `MYSQLUSER` / `MYSQLPASSWORD` /
-   `MYSQLDATABASE` 变量，代码已兼容，不需要手动填写）
-5. 可选：在 Variables 里设置 `ADMIN_PASSWORD`（管理员密码）和 `KEY_SECRET`
+5. 在应用服务的 Variables 里添加 **DATABASE_URL**，值用 Railway 的变量引用：
+   `${{ MySQL.MYSQL_PRIVATE_URL }}`
+   （也就是把 MySQL 提供的连接串整个喂给 `DATABASE_URL`，代码通过它连接数据库）
+6. 可选：在 Variables 里设置 `ADMIN_PASSWORD`（管理员密码）和 `KEY_SECRET`
    （密钥需与 `frontend/forgot.html` 里显示的值一致）
-6. 部署完成后，打开 Railway 生成的域名（形如 `https://xxx.up.railway.app`）
-7. 以后更新代码：本地 `git commit` 并推送，Railway 会自动重新部署
+7. 部署完成后，打开 Railway 生成的域名（形如 `https://xxx.up.railway.app`）
+8. 以后更新代码：本地 `git commit` 并推送，Railway 会自动重新部署
 
 说明：
 - Railway 有免费额度（每月约 $5），这个小项目基本够用；MySQL 插件按用量计费
@@ -101,8 +102,11 @@ Railway 可以直接跑。
 - 数据库：`login_system`，表：`accounts`（id、username、salt、password_hash、role、status、created_at）
 - 密码使用 SHA-256 加盐哈希保存，不存明文
 - 默认管理员：`admin / 123456`（首次启动自动创建，不能被禁用或删除）
-- 连接方式：`backend\db.js` 使用 `mysql2` 连接库（跨平台，本地与云端通用），
-  首次运行前需要安装依赖：`pnpm install` 或 `npm install`（start.bat / start-server.ps1 会自动执行）
+- 连接方式：`backend\db.js` 使用 `mysql2` 连接库，通过环境变量读取配置，代码里不写死任何凭据：
+  - 优先使用 `DATABASE_URL`（格式 `mysql://用户:密码@主机:端口/数据库名`，Railway 填 `${{ MySQL.MYSQL_PRIVATE_URL }}`）
+  - 兼容 `DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_DATABASE` 和 Railway 的 `MYSQL*` 变量
+  - 本地开发：复制 `.env.example` 为 `.env` 并填写（`.env` 已被 git 忽略，不会提交密码）
+  - 首次运行前需要安装依赖：`pnpm install` 或 `npm install`（start.bat / start-server.ps1 会自动执行）
 
 ## 页面与接口
 

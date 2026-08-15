@@ -1,34 +1,85 @@
 // ============================================
 // 数据库层：MySQL（使用 mysql2 连接库，跨平台，可用于 Railway 等云端部署）
 //
-// 配置通过环境变量读取，本地默认值与开发环境一致：
-//   DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_DATABASE
-// Railway 的 MySQL 插件会自动注入 MYSQLHOST / MYSQLPORT / MYSQLUSER /
-// MYSQLPASSWORD / MYSQLDATABASE，这里做了兼容（没有 DB_* 时自动读 MYSQL*）。
+// 连接配置优先级：
+//   1) DATABASE_URL     —— 推荐，Railway 上设置为 ${{ MySQL.MYSQL_PRIVATE_URL }}
+//   2) DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_DATABASE
+//   3) MYSQLHOST / MYSQLPORT / MYSQLUSER / MYSQLPASSWORD / MYSQLDATABASE
+//      （Railway MySQL 插件自动注入的变量，未设置 DATABASE_URL 时的兼容项）
+//
+// 代码中不硬编码任何数据库凭据；缺少配置时会抛出明确错误。
 // ============================================
 
 const mysql = require("mysql2/promise");
 const crypto = require("crypto");
 
-function env(name, fallback) {
+function env(name) {
   const v = process.env[name];
-  return v && v.trim() !== "" ? v : fallback;
+  return v && v.trim() !== "" ? v : undefined;
 }
 
-const DB_CONFIG = {
-  host: env("DB_HOST", env("MYSQLHOST", "127.0.0.1")),
-  port: Number(env("DB_PORT", env("MYSQLPORT", "3306"))),
-  user: env("DB_USER", env("MYSQLUSER", "root")),
-  password: env("DB_PASSWORD", env("MYSQLPASSWORD", "123456")),
-  database: env("DB_DATABASE", env("MYSQLDATABASE", "login_system")),
-  connectionLimit: 10,
-  charset: "utf8mb4",
-};
+// 解析 mysql://user:password@host:port/database 形式的连接串
+function parseDatabaseUrl(dbUrl) {
+  let u;
+  try {
+    u = new URL(dbUrl);
+  } catch (e) {
+    throw new Error("DATABASE_URL 格式不正确，应为 mysql://user:password@host:port/database");
+  }
+  if (u.protocol !== "mysql:") {
+    throw new Error("DATABASE_URL 协议必须是 mysql://");
+  }
+  const database = (u.pathname || "").replace(/^\//, "");
+  if (!database) {
+    throw new Error("DATABASE_URL 缺少数据库名，应为 mysql://user:password@host:port/database");
+  }
+  return {
+    uri: dbUrl,
+    host: u.hostname,
+    port: Number(u.port || 3306),
+    user: decodeURIComponent(u.username || ""),
+    password: decodeURIComponent(u.password || ""),
+    database,
+  };
+}
+
+// 解析最终连接配置（无硬编码默认凭据，缺配置直接报错）
+function resolveConfig() {
+  const dbUrl = env("DATABASE_URL");
+  if (dbUrl) return parseDatabaseUrl(dbUrl);
+
+  const host = env("DB_HOST") || env("MYSQLHOST");
+  const port = env("DB_PORT") || env("MYSQLPORT") || "3306";
+  const user = env("DB_USER") || env("MYSQLUSER");
+  const password = env("DB_PASSWORD") || env("MYSQLPASSWORD");
+  const database = env("DB_DATABASE") || env("MYSQLDATABASE");
+
+  if (!host || !user || !password || !database) {
+    throw new Error(
+      "缺少数据库配置：请设置 DATABASE_URL（Railway 上填 ${{ MySQL.MYSQL_PRIVATE_URL }}），" +
+        "或设置 DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_DATABASE。"
+    );
+  }
+  return { uri: null, host, port: Number(port), user, password, database };
+}
 
 let pool = null;
 
 function getPool() {
-  if (!pool) pool = mysql.createPool(DB_CONFIG);
+  if (!pool) {
+    const c = resolveConfig();
+    pool = c.uri
+      ? mysql.createPool({ uri: c.uri, connectionLimit: 10, charset: "utf8mb4" })
+      : mysql.createPool({
+          host: c.host,
+          port: c.port,
+          user: c.user,
+          password: c.password,
+          database: c.database,
+          connectionLimit: 10,
+          charset: "utf8mb4",
+        });
+  }
   return pool;
 }
 
@@ -38,26 +89,23 @@ function hashPassword(password, salt) {
 
 // 返回连接目标（不含密码），用于启动时打印排查
 function info() {
-  return {
-    host: DB_CONFIG.host,
-    port: DB_CONFIG.port,
-    user: DB_CONFIG.user,
-    database: DB_CONFIG.database,
-  };
+  const c = resolveConfig();
+  return { host: c.host, port: c.port, user: c.user, database: c.database, viaUrl: !!c.uri };
 }
 
-// 建库 + 建表（幂等，可重复执行）
+// 建库 + 建表（幂等，不会删除或覆盖已有数据）
 async function init() {
+  const c = resolveConfig();
   const conn = await mysql.createConnection({
-    host: DB_CONFIG.host,
-    port: DB_CONFIG.port,
-    user: DB_CONFIG.user,
-    password: DB_CONFIG.password,
+    host: c.host,
+    port: c.port,
+    user: c.user,
+    password: c.password,
     charset: "utf8mb4",
   });
   try {
     await conn.query(
-      `CREATE DATABASE IF NOT EXISTS \`${DB_CONFIG.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      `CREATE DATABASE IF NOT EXISTS \`${c.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
   } finally {
     await conn.end();
